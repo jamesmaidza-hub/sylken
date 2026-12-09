@@ -4,7 +4,7 @@ import { html, raw } from 'hono/html'
 import { z } from 'zod'
 import { withTenant } from '../db/index.js'
 import { DomainError } from '../domain/errors.js'
-import { findShop, listProducts, orderForCustomer, placeOrder, MAX_PACKS_PER_LINE, type DisplayStatus, type PublicShop } from '../domain/shop.js'
+import { findShop, listProducts, orderForCustomer, placeOrder, shopPhoto, MAX_PACKS_PER_LINE, type DisplayStatus, type PublicShop } from '../domain/shop.js'
 import { RateLimiter } from '../security/ratelimit.js'
 import { clientIp, type Env } from './app.js'
 import { money } from './layout.js'
@@ -43,7 +43,7 @@ button.secondary,.btn.secondary{background:transparent;color:var(--brand)}button
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px;min-width:0}
 .card h2{margin:0;font-size:1rem;overflow-wrap:anywhere}.price{font-weight:600}.stock{font-size:.85rem;color:var(--mute)}.stock.low{color:var(--warn)}.stock.out{color:var(--bad)}
-.card .spacer{flex:1}
+.card .spacer{flex:1}.card .ph{width:100%;height:auto;aspect-ratio:1/1;object-fit:contain;border-radius:8px;background:#fff}
 .pager{display:flex;gap:12px;align-items:center;justify-content:center;margin:18px 0;color:var(--mute)}
 .basketbar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-bottom));display:flex;gap:12px;align-items:center;justify-content:space-between}
 .basketbar[hidden]{display:none}
@@ -163,6 +163,7 @@ export function shopRoutes() {
           ? <p class="note">{list.q ? `Nothing found for "${list.q}".` : 'No products are on the website yet.'}</p>
           : <div class="grid">{list.products.map((p) => (
               <div class="card">
+                {p.photo !== null && <img class="ph" src={`/shop/${shop.slug}/photo/${p.id}?v=${p.photo}`} alt="" width="200" height="200" loading="lazy" />}
                 <h2>{niceName(p.description)}</h2>
                 <span class="price">{money(p.price)}</span>
                 <span class={`stock ${p.packsAvailable === 0 ? 'out' : p.packsAvailable <= 5 ? 'low' : ''}`}>
@@ -181,6 +182,20 @@ export function shopRoutes() {
         )}
       </Shell>
     )
+  })
+
+  r.get('/:slug/photo/:id', async (c) => {
+    if (!browse.take(clientIp(c) ?? 'unknown')) return tooMany(c)
+    const shop = await findShop(c.get('db'), c.req.param('slug'))
+    const id = c.req.param('id')
+    if (!shop || !/^[0-9a-f-]{36}$/i.test(id)) return notFound(c)
+    const data = await withTenant(c.get('db'), shop.tenantId, (tx) => shopPhoto(tx, id))
+    if (!data) return notFound(c)
+    c.header('Content-Type', 'image/jpeg')
+    c.header('X-Content-Type-Options', 'nosniff')
+    c.header('Content-Security-Policy', "default-src 'none'")
+    c.header('Cache-Control', 'public, max-age=300')
+    return c.body(new Uint8Array(data))
   })
 
   r.get('/:slug/checkout', async (c) => {

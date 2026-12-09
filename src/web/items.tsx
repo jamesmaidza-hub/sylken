@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { raw } from 'hono/html'
 import { num } from '../db/index.js'
 import { abcRanking, importedPeriods, slotSuggestions, SLOTTING, type AbcBasis, type AbcRow, type AbcSource, type SlotMove } from '../domain/abc.js'
-import { setSellOnline } from '../domain/shop.js'
+import { hasItemPhoto, removeItemPhoto, setItemPhoto, setSellOnline } from '../domain/shop.js'
 import { DomainError } from '../domain/errors.js'
 import { createItem, getItem, itemMargins, itemsByBin, listBins, moveItemsToBin, priceFor, searchItems, updateItem, type ItemInput } from '../domain/items.js'
 import { setMinMax } from '../domain/minmax.js'
@@ -37,6 +37,16 @@ const itemHref = (id: string, q: string, status?: string) =>
   `/items/${id}${q ? `?q=${encodeURIComponent(q)}${status ? `&status=${encodeURIComponent(status)}` : ''}` : ''}`
 
 // Tabs on the item record; the open tab is kept in the address so Save and refresh come back to it.
+const photoJs = `
+(function(){var f=document.getElementById('photo-file'),d=document.getElementById('photo-data'),b=document.getElementById('photo-save');
+f.addEventListener('change',function(){b.disabled=true;d.value='';var file=f.files&&f.files[0];if(!file)return;
+var img=new Image(),u=URL.createObjectURL(file);
+img.onload=function(){var m=600,k=Math.min(1,m/Math.max(img.width,img.height)),w=Math.round(img.width*k),h=Math.round(img.height*k),c=document.createElement('canvas');
+c.width=w;c.height=h;var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(img,0,0,w,h);
+var q=0.82,out=c.toDataURL('image/jpeg',q);while(out.length>500000&&q>0.4){q-=0.1;out=c.toDataURL('image/jpeg',q)}
+URL.revokeObjectURL(u);d.value=out;b.disabled=false};
+img.onerror=function(){URL.revokeObjectURL(u);alert('That file could not be read as a photo.')};img.src=u});})();
+`
 const tabs = `
 (() => {
   const nav = document.getElementById('item-tabs'); if (!nav) return
@@ -557,12 +567,13 @@ export function itemRoutes() {
       return {
         q, status: c.req.query('status') || undefined,
         results: q ? await searchItems(tx, q, { status: c.req.query('status') || undefined, includeDormant: true, limit: 100 }) : [],
+        photo: await hasItemPhoto(tx, item.id),
         item, settings: await getSettings(tx), movements: await itemMovements(tx, item.id, 100),
         reasons: await tx`select code, label from adjustment_reasons where active order by label`,
         prices: await tx`select cost_per_pack, retail_per_pack, effective_from, source from price_history where item_id = ${item.id} order by effective_from desc, id desc limit 12`,
       }
     })
-    const { item: i, settings, movements, reasons, prices, q, status, results } = data
+    const { item: i, settings, movements, reasons, prices, q, status, results, photo } = data
     const m = itemMargins(settings, i)
     const ruleRetail = i.costPerPack != null ? priceFor(settings, i.costPerPack, i.markupOverride, i.vatRate) : null
     return page(c, i.description || i.stockCode, (
@@ -595,6 +606,22 @@ export function itemRoutes() {
           <div class="stat"><b>{i.minUnits === null ? '–' : `${+(i.minUnits / i.packSize).toFixed(2)} / ${+(i.maxUnits! / i.packSize).toFixed(2)}`}</b><span>min / max packs {i.minmaxSource ? `(${i.minmaxSource})` : ''}</span></div>
         </div>
 
+        {can(c, 'items.edit') && (
+          <div class="panel noprint">
+            <h2 style="margin-top:0">Online shop photo</h2>
+            <div class="row">
+              {photo && <img src={`/items/${i.id}/photo`} alt="Current photo" width="96" height="96" style="object-fit:contain;border-radius:8px" />}
+              <form method="post" action={`/items/${i.id}/photo`} id="photo-form" class="row">
+                <input type="file" id="photo-file" accept="image/*" aria-label="Take or choose a photo" />
+                <input type="hidden" name="photo" id="photo-data" />
+                <button id="photo-save" disabled>{photo ? 'Replace photo' : 'Save photo'}</button>
+              </form>
+              {photo && <form method="post" action={`/items/${i.id}/photo/remove`}><button class="danger">Remove photo</button></form>}
+            </div>
+            <p class="hint">Take a photo of the pack or choose one from the iPad. It is shrunk to fit before it is saved. It only shows on the shop if the item is on sale online.</p>
+            <script>{raw(photoJs)}</script>
+          </div>
+        )}
         <nav class="tabs" id="item-tabs">
           <a href="#general" data-tab="general">General</a><a href="#pricing" data-tab="pricing">Pricing</a>
           <a href="#stock" data-tab="stock">Stock</a><a href="#card" data-tab="card">Stock card</a>
@@ -661,6 +688,29 @@ export function itemRoutes() {
       await setSellOnline(tx, c.req.param('id'), b.sellOnline === 'on', c.get('user').userId)
     })
     return back(c, itemHref(c.req.param('id'), c.req.query('q') ?? '', c.req.query('status')), { ok: 'Saved' })
+  })
+
+  r.get('/:id/photo', async (c) => {
+    const id = c.req.param('id')
+    const data = await run(c, async (tx) => (await tx`select data from item_photos where item_id = ${id}`)[0]?.data ?? null)
+    if (!data) return c.notFound()
+    c.header('Content-Type', 'image/jpeg')
+    c.header('X-Content-Type-Options', 'nosniff')
+    c.header('Cache-Control', 'private, no-cache')
+    return c.body(new Uint8Array(data))
+  })
+
+  r.post('/:id/photo', async (c) => {
+    const b = await c.req.parseBody()
+    const id = c.req.param('id')
+    await run(c, (tx) => setItemPhoto(tx, id, String(b.photo ?? ''), c.get('user').userId))
+    return back(c, itemHref(id, '', undefined), { ok: 'Photo saved' })
+  })
+
+  r.post('/:id/photo/remove', async (c) => {
+    const id = c.req.param('id')
+    await run(c, (tx) => removeItemPhoto(tx, id, c.get('user').userId))
+    return back(c, itemHref(id, '', undefined), { ok: 'Photo removed' })
   })
 
   r.post('/:id/adjust', async (c) => {

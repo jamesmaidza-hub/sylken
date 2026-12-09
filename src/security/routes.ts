@@ -23,6 +23,7 @@ export const routePermissions: [method: 'GET' | 'POST', path: string, rule: Rule
   // The online shop: the public website. It shows only published items and takes reservations; no staff data.
   ['GET', '/shop/:slug', 'public'],
   ['GET', '/shop/:slug/checkout', 'public'],
+  ['GET', '/shop/:slug/photo/:id', 'public'],
   ['POST', '/shop/:slug/order', 'public'],
   ['GET', '/shop/:slug/order/:token', 'public'],
   ['GET', '/login/2fa', 'pending'],
@@ -66,6 +67,9 @@ export const routePermissions: [method: 'GET' | 'POST', path: string, rule: Rule
   ['POST', '/items/bins/move', 'stock.adjust'],
   ['POST', '/items', 'items.edit'],
   ['GET', '/items/:id', 'items.view'],
+  ['GET', '/items/:id/photo', 'items.view'],
+  ['POST', '/items/:id/photo', 'items.edit'],
+  ['POST', '/items/:id/photo/remove', 'items.edit'],
   ['POST', '/items/:id', 'items.edit'],
   ['POST', '/items/:id/adjust', 'stock.adjust'],
   ['POST', '/items/:id/minmax', 'stock.adjust'],
