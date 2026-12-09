@@ -81,6 +81,7 @@ export function orderRoutes() {
         {!done && (
           <div class="row">
             {o.status === 'placed' && post('ready', 'Mark ready')}
+            <a class="btn" href={`/till/?order=${o.orderNo}&load=${o.lines.map((l) => `${l.itemId}.${l.qty}`).join('_')}`}>Ring up at the till</a>
             {post('collected', 'Collected and paid')}
             {post('cancelled', 'Cancel order', 'danger')}
           </div>

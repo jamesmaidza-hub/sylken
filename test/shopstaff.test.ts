@@ -56,6 +56,7 @@ describe('online shop: staff screens', () => {
     expect(detail).toContain('Please bag separately')
     expect(detail).toContain('wa.me/26771234567')
     expect(detail).toContain('Mark ready')
+    expect(detail).toMatch(/href="\/till\/\?order=\d+&(amp;)?load=[0-9a-f-]{36}\.\d+/)   // hands the packs to the till
 
     expect((await p.assistant.post(`/orders/${o.id}/status`, { to: 'ready' })).status).toBe(302)
     const ready = await (await p.assistant.get(`/orders/${o.id}`)).text()
