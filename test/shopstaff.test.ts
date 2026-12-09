@@ -3,7 +3,7 @@ import type { Sql } from '../src/db/index.js'
 import { createItem } from '../src/domain/items.js'
 import { placeOrder, updateShopSettings } from '../src/domain/shop.js'
 import { postMovements } from '../src/domain/stock.js'
-import { whatsappLink } from '../src/web/onlineorders.js'
+import { orderMessage, whatsappLink } from '../src/web/onlineorders.js'
 import { appDb } from './helpers.js'
 import { pharmacy } from './security/fixtures.js'
 
@@ -55,6 +55,7 @@ describe('online shop: staff screens', () => {
     expect(detail).toContain('A2')                       // the shelf, for picking
     expect(detail).toContain('Please bag separately')
     expect(detail).toContain('wa.me/26771234567')
+    expect(detail).toContain('ready%20to%20collect')
     expect(detail).toContain('Mark ready')
     expect(detail).toMatch(/href="\/till\/\?order=\d+&(amp;)?load=[0-9a-f-]{36}\.\d+/)   // hands the packs to the till
 
@@ -105,5 +106,8 @@ describe('online shop: staff screens', () => {
     expect(whatsappLink('071234567')).toBe('https://wa.me/26771234567')
     expect(whatsappLink('+26771234567')).toBe('https://wa.me/26771234567')
     expect(whatsappLink('26771234567')).toBe('https://wa.me/26771234567')
+    expect(whatsappLink('71234567', 'Hi & bye')).toBe('https://wa.me/26771234567?text=Hi%20%26%20bye')
+    expect(orderMessage('ready', { customerName: 'NEO MOKGOSI', orderNo: 12 }, 'Friends', 'Thu 10 Dec, 21:43')).toBe(
+      'Hi Neo, your order W12 from Friends is ready to collect. We will hold it until Thu 10 Dec, 21:43. Pay in store and quote your order number at the counter.')
   })
 })

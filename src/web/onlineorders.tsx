@@ -14,10 +14,19 @@ const statusText: Record<DisplayStatus, string> = {
 }
 
 /** A WhatsApp link for a Botswana number, whether it was typed as 71234567, 071234567 or +26771234567. */
-export function whatsappLink(phone: string): string {
+export function whatsappLink(phone: string, text?: string): string {
   let d = phone.replace(/\D/g, '')
   if (!phone.startsWith('+')) d = d.startsWith('267') && d.length > 9 ? d : '267' + d.replace(/^0+/, '')
-  return `https://wa.me/${d}`
+  return `https://wa.me/${d}` + (text ? `?text=${encodeURIComponent(text)}` : '')
+}
+
+/** A ready-written message staff can send from their own WhatsApp: nothing is sent by the system. */
+export function orderMessage(kind: 'received' | 'ready', o: { customerName: string; orderNo: number }, shop: string, holdUntil: string): string {
+  const first = o.customerName.trim().split(/\s+/)[0] ?? ''
+  const name = first === first.toUpperCase() ? first.charAt(0) + first.slice(1).toLowerCase() : first
+  return kind === 'ready'
+    ? `Hi ${name}, your order W${o.orderNo} from ${shop} is ready to collect. We will hold it until ${holdUntil}. Pay in store and quote your order number at the counter.`
+    : `Hi ${name}, we have received your order W${o.orderNo} at ${shop}. We will message you when it is ready to collect.`
 }
 
 export function orderRoutes() {
@@ -61,6 +70,8 @@ export function orderRoutes() {
         <div class="row"><h1>Order W{o.orderNo}</h1><span class="spacer" /><a class="btn secondary" href="/orders">All orders</a></div>
         <p class="muted">
           {o.customerName} · <a href={`tel:${o.phone}`}>{o.phone}</a> · <a href={whatsappLink(o.phone)} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+          {!done && <> · <a href={whatsappLink(o.phone, orderMessage('received', o, c.get('user').tenantName, dateTime(o.holdUntil)))} target="_blank" rel="noopener noreferrer">WhatsApp: order received</a>
+            {' '}· <a href={whatsappLink(o.phone, orderMessage('ready', o, c.get('user').tenantName, dateTime(o.holdUntil)))} target="_blank" rel="noopener noreferrer">WhatsApp: ready to collect</a></>}
           {' '}· placed {dateTime(o.placedAt)} · <b>{statusText[o.status]}</b>
           {!done && <> · held until {dateTime(o.holdUntil)}</>}
           {o.handledBy && <> · last handled by {o.handledBy}</>}
