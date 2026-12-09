@@ -18,6 +18,7 @@ export interface Item {
   vatRate: number | null
   markupOverride: number | null
   schedule: number | null
+  sellOnline: boolean
   nappiCode: string | null
   status: 'active' | 'dormant' | 'quarantined' | 'discontinued'
   statusReason: string | null
@@ -43,7 +44,7 @@ function toItem(r: any): Item {
     packSizeKnown: r.pack_size_known, sellLoose: r.sell_loose,
     costPerPack: numOrNull(r.cost_per_pack), avgCostPerPack: numOrNull(r.avg_cost_per_pack),
     retailPerPack: num(r.retail_per_pack), vatRate: numOrNull(r.vat_rate), markupOverride: numOrNull(r.markup_override),
-    schedule: r.schedule, nappiCode: r.nappi_code ?? null, status: r.status, statusReason: r.status_reason, supplierId: r.supplier_id,
+    schedule: r.schedule, sellOnline: r.sell_online, nappiCode: r.nappi_code ?? null, status: r.status, statusReason: r.status_reason, supplierId: r.supplier_id,
     barcodes: r.barcodes, bins: r.bins, onHandUnits: r.on_hand_units, minUnits: numOrNull(r.min_units), maxUnits: numOrNull(r.max_units),
     minmaxSource: r.minmax_source, externalRefs: r.external_refs,
   }

@@ -81,11 +81,12 @@ export const modules: Module[] = [
   },
   {
     slug: 'till', name: 'Till', color: '#0f7a5f', perm: 'till.use',
-    owns: ['/till', '/cashup', '/sales', '/accounts', '/reports/till', '/reports/sales', '/settings', '/users', '/me'],
+    owns: ['/till', '/cashup', '/sales', '/orders', '/accounts', '/reports/till', '/reports/sales', '/settings', '/users', '/me'],
     menus: [
       { label: 'Transactions', items: [
         ['F9', 'Invoicing (open the till)', '/till/', 'till.use'],
         ['F10', 'Cash-up', '/cashup', 'cashup.own'],
+        ['', 'Online shop orders', '/orders', 'orders.handle'],
         ['', 'Cash-up problems', '/cashup/problems', 'cashup.manage'],
         '-',
         ['', 'Sales journal', '/sales', 'sales.view'],
@@ -112,6 +113,7 @@ export const modules: Module[] = [
       ] },
       { label: 'Maintenance', items: [
         ['F8', 'Shop settings and quick buttons', '/settings', 'settings.manage'],
+        ['', 'Online shop settings', '/settings/shop', 'settings.manage'],
         ['', 'Logins and roles', '/users', 'users.manage'],
       ] },
       { label: 'System', items: [
@@ -121,6 +123,7 @@ export const modules: Module[] = [
     tools: [
       ['cash', 'Invoicing', 'F9', '/till/', 'till.use'],
       ['drawer', 'Cash-up', 'F10', '/cashup', 'cashup.own'],
+      ['claim', 'Online orders', '', '/orders', 'orders.handle'],
       ['book', 'Sales journal', '', '/sales', 'sales.view'],
       ['acct', 'Accounts', '', '/accounts', 'accounts.view'],
       ['claim', 'Statements', '', '/reports/till/statements', 'sales.view'],
