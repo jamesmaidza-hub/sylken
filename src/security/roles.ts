@@ -34,6 +34,7 @@ export const permissions = {
   'accounts.view': 'See customer accounts',
   'accounts.manage': 'Open accounts and post account adjustments',
   'sales.view': 'Sales journal and till reports',
+  'orders.handle': 'See online shop orders, pick them and mark them ready, collected or cancelled',
   'rx.view': 'Open patients, scripts, allergies, clinical notes and the register',
   'rx.capture': 'Add patients, doctors and allergies, and capture scripts',
   'rx.dispense': 'Dispense a script with no clinical or stock warnings to override',
@@ -51,7 +52,7 @@ export const permissions = {
 } as const
 export type Permission = keyof typeof permissions
 
-const everyone: Permission[] = ['home.view', 'items.view', 'till.use', 'cashup.own', 'accounts.view', 'self.manage']
+const everyone: Permission[] = ['home.view', 'items.view', 'till.use', 'cashup.own', 'accounts.view', 'orders.handle', 'self.manage']
 
 export const rolePermissions: Record<Role, readonly Permission[]> = {
   assistant: everyone,

@@ -20,6 +20,11 @@ export const routePermissions: [method: 'GET' | 'POST', path: string, rule: Rule
   ['GET', '/login', 'public'],
   ['POST', '/login', 'public'],
   ['GET', '/logout', 'public'],
+  // The online shop: the public website. It shows only published items and takes reservations; no staff data.
+  ['GET', '/shop/:slug', 'public'],
+  ['GET', '/shop/:slug/checkout', 'public'],
+  ['POST', '/shop/:slug/order', 'public'],
+  ['GET', '/shop/:slug/order/:token', 'public'],
   ['GET', '/login/2fa', 'pending'],
   ['POST', '/login/2fa', 'pending'],
   ['GET', '/login/2fa/setup', 'pending'],
@@ -41,6 +46,14 @@ export const routePermissions: [method: 'GET' | 'POST', path: string, rule: Rule
   ['POST', '/users/:id/password', 'users.manage'],
   ['POST', '/users/:id/unlock', 'users.manage'],
   ['POST', '/users/:id/reset-2fa', 'users.manage'],
+
+  // Online shop orders (staff side) and shop settings
+  ['GET', '/orders', 'orders.handle'],
+  ['GET', '/orders/:id', 'orders.handle'],
+  ['POST', '/orders/:id/status', 'orders.handle'],
+  ['GET', '/settings/shop', 'settings.manage'],
+  ['POST', '/settings/shop', 'settings.manage'],
+  ['POST', '/settings/shop/publish-all', 'settings.manage'],
 
   // Items and stock
   ['GET', '/items', 'items.view'],

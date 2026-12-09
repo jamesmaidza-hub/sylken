@@ -24,6 +24,8 @@ import { salesRoutes } from './sales.js'
 import { tillRoutes } from './till.js'
 import { claimRoutes } from './claims.js'
 import { dispensaryRoutes } from './dispensary.js'
+import { shopRoutes } from './shop.js'
+import { orderRoutes, shopSettingsRoutes } from './onlineorders.js'
 import * as reports from '../domain/reports.js'
 import { money } from './layout.js'
 
@@ -137,10 +139,13 @@ export function createApp(db: Sql) {
     return slug ? c.redirect(modulePath(slug)) : c.notFound()
   })
 
+  app.route('/shop', shopRoutes())
   app.route('/items', itemRoutes())
   app.route('/receiving', receivingRoutes())
   app.route('/stocktakes', stockTakeRoutes())
   app.route('/reports', reportRoutes())
+  app.route('/settings/shop', shopSettingsRoutes())
+  app.route('/orders', orderRoutes())
   app.route('/settings', settingsRoutes())
   app.route('/cashup', cashupRoutes())
   app.route('/sales', salesRoutes())

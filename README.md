@@ -62,6 +62,16 @@ Loaded with the Friends Pharmacy exports of 30 Sep and 8 Oct 2026:
 
 Dormant items appear in an export but had no stock, sales or purchases in the last year. They stay searchable but are kept out of counts and lists. Quarantined items came in with no description, no cost, no retail price, or an impossible cost (for example P13,387,138.67); they can't be sold until fixed.
 
+## The online shop
+
+A public reserve-and-collect shop at `/shop/<tenant slug>`. Customers browse the over-the-counter range, build a basket and reserve it with a name and phone number. They pay in store. Orders appear under Till, Online shop orders.
+
+- Items, prices and stock are read live from sylken. An item is shown only if it is ticked "Sell on the online shop", is active, has a schedule at or below the shop's limit (prescription-only and scheduled medicines never show) and has a retail price. A database trigger enforces this on order lines too.
+- Reserving holds whole packs back from the website for the hold time. Stock itself only leaves when the till sells the items, so ring them up and mark the order "Collected and paid".
+- Customer name and phone are encrypted at rest. The order link carries an unguessable token. Pages use a strict CSP, and orders and lookups are rate limited.
+- To open the shop: Settings, Online shop settings, tick "The shop is open", choose the schedule limit, then "Publish items".
+- On an order, "Ring up at the till" opens the till with the packs loaded at the till's own prices. Not yet: there are no SMS or WhatsApp notifications (staff get a WhatsApp/call link on the order). The basket needs JavaScript.
+
 ## Stack, and why
 
 | Part | Choice | Why |

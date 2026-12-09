@@ -908,6 +908,30 @@
 
   // ------------------------------------------------------------ start
 
+  // An online order opens the till as /till/?order=12&load=<itemId>.<packs>_<itemId>.<packs>. The packs go
+  // on the sale at the till's own prices; they wait for a valid cashier code if none is typed yet.
+  let pendingOrder = null
+  try {
+    const q = new URLSearchParams(location.search)
+    const lines = (q.get('load') || '').split('_').map((x) => x.split('.')).filter((x) => x.length === 2 && /^[0-9a-f-]{36}$/i.test(x[0]) && /^\d{1,3}$/.test(x[1]))
+    if (lines.length) pendingOrder = { no: String(q.get('order') || '').replace(/\D/g, '').slice(0, 9), lines }
+    if (q.has('load') || q.has('order')) history.replaceState(null, '', location.pathname)
+  } catch { /* no order to load */ }
+  function applyOrder() {
+    if (!pendingOrder || !cat) return
+    if (cart.lines.length) { banner('Finish or clear the current sale first, then open the order again from the Online shop orders list.', true); pendingOrder = null; return }
+    if (needCode()) return
+    const o = pendingOrder
+    pendingOrder = null
+    const missing = []
+    for (const [id, packs] of o.lines) {
+      const it = cat.items.find((x) => x.i === id)
+      if (it) addItem(it, Number(packs)); else missing.push(id)
+    }
+    banner(missing.length ? `Online order W${o.no}: ${missing.length} item(s) are not in the till list. Add them by hand.` : `Online order W${o.no} loaded. Check the items, take payment, then mark the order collected on the Online shop orders screen.`, missing.length > 0)
+  }
+  $('cashier-code').addEventListener('input', () => { if (pendingOrder && cashierNow()) applyOrder() })
+
   index()
   setTouch(touch)
   $('cashier-code').focus()               // every sale starts with the cashier's code
@@ -917,6 +941,7 @@
     await refreshCatalogue()
     if (!tillId && cat) await chooseTill()
     header()
+    applyOrder()
     sync()
     setInterval(sync, 15_000)
     setInterval(refreshCatalogue, 10 * 60_000)

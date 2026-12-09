@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { raw } from 'hono/html'
 import { num } from '../db/index.js'
 import { abcRanking, importedPeriods, slotSuggestions, SLOTTING, type AbcBasis, type AbcRow, type AbcSource, type SlotMove } from '../domain/abc.js'
+import { setSellOnline } from '../domain/shop.js'
 import { DomainError } from '../domain/errors.js'
 import { createItem, getItem, itemMargins, itemsByBin, listBins, moveItemsToBin, priceFor, searchItems, updateItem, type ItemInput } from '../domain/items.js'
 import { setMinMax } from '../domain/minmax.js'
@@ -162,6 +163,7 @@ export function itemRoutes() {
         </select></label>
       )}
       <label class="row" style="flex-direction:row"><input type="checkbox" name="sellLoose" checked={i?.sellLoose} /> Can sell loose units</label>
+      {i && <label class="row" style="flex-direction:row" title="Only items with a schedule of 0 or the shop's online limit, a price and active status can be sold online"><input type="checkbox" name="sellOnline" checked={i.sellOnline} /> Sell on the online shop (reserve and collect)</label>}
     </div>
   )
   const pricing = (i: any, settings: any) => (
@@ -652,8 +654,12 @@ export function itemRoutes() {
   })
 
   r.post('/:id', async (c) => {
-    const input = parseItemForm(await c.req.parseBody())
-    await run(c, (tx) => updateItem(tx, c.req.param('id'), input, c.get('user').userId))
+    const b = await c.req.parseBody()
+    const input = parseItemForm(b)
+    await run(c, async (tx) => {
+      await updateItem(tx, c.req.param('id'), input, c.get('user').userId)
+      await setSellOnline(tx, c.req.param('id'), b.sellOnline === 'on', c.get('user').userId)
+    })
     return back(c, itemHref(c.req.param('id'), c.req.query('q') ?? '', c.req.query('status')), { ok: 'Saved' })
   })
 
