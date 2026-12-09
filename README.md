@@ -70,7 +70,7 @@ A public reserve-and-collect shop at `/shop/<tenant slug>`. Customers browse the
 - Reserving holds whole packs back from the website for the hold time. Stock itself only leaves when the till sells the items, so ring them up and mark the order "Collected and paid".
 - Customer name and phone are encrypted at rest. The order link carries an unguessable token. Pages use a strict CSP, and orders and lookups are rate limited.
 - To open the shop: Settings, Online shop settings, tick "The shop is open", choose the schedule limit, then "Publish items".
-- On an order, "Ring up at the till" opens the till with the packs loaded at the till's own prices. Not yet: there are no SMS or WhatsApp notifications (staff get a WhatsApp/call link on the order). The basket needs JavaScript.
+- On an order, "Ring up at the till" opens the till with the packs loaded at the till's own prices. Photos: on an item's page staff take or choose a photo; it is shrunk in the browser and shown on the shop card. Not yet: there are no SMS or WhatsApp notifications (staff get a WhatsApp/call link on the order). The basket needs JavaScript.
 
 ## Stack, and why
 

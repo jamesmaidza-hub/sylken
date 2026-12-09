@@ -75,7 +75,7 @@ export async function findShop(db: Sql, slug: string): Promise<PublicShop | null
   return { ...settingsOf(s), tenantId: t.id, slug: t.slug, name: t.name, address: t.address, phone: t.phone }
 }
 
-export interface ProductRow { id: string; description: string; price: number; packsAvailable: number }
+export interface ProductRow { id: string; description: string; price: number; packsAvailable: number; photo: number | null }
 
 /**
  * Items a customer may order, with the whole packs still free after open orders. The published flag,
@@ -88,8 +88,10 @@ async function eligible(tx: Tx, opts: { q?: string; ids?: string[]; limit?: numb
   return tx`
     select i.id, i.stock_code, i.description, i.retail_per_pack, i.pack_size,
            greatest(0, floor((coalesce(s.on_hand_units, 0) - coalesce(r.reserved, 0)) / i.pack_size))::int as packs_available,
+           extract(epoch from ph.updated_at)::bigint as photo_v,
            count(*) over() as total
       from items i
+      left join item_photos ph on ph.item_id = i.id
       join shop_settings ss on ss.tenant_id = i.tenant_id
       left join stock_levels s on s.item_id = i.id
       left join lateral (
@@ -114,7 +116,7 @@ export async function listProducts(tx: Tx, opts: { q?: string; page?: number }) 
   const total = rows.length ? num(rows[0].total) : 0
   return {
     q, page, total, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
-    products: rows.map((r): ProductRow => ({ id: r.id, description: r.description, price: num(r.retail_per_pack), packsAvailable: r.packs_available })),
+    products: rows.map((r): ProductRow => ({ id: r.id, description: r.description, price: num(r.retail_per_pack), packsAvailable: r.packs_available, photo: r.photo_v === null ? null : num(r.photo_v) })),
   }
 }
 
@@ -319,4 +321,40 @@ export async function setSellOnline(tx: Tx, itemId: string, on: boolean, userId:
   if (i.sell_online === on) return
   await tx`update items set sell_online = ${on}, updated_at = now() where id = ${itemId}`
   await audit(tx, userId, on ? 'shop_item_published' : 'shop_item_unpublished', 'item', itemId, { stockCode: i.stock_code })
+}
+
+
+// ---------------------------------------------------------------- photos
+
+export const MAX_PHOTO_BYTES = 400_000
+
+/** Staff photo: a JPEG data URL made by the browser. Anything that is not a plausible JPEG is refused. */
+export async function setItemPhoto(tx: Tx, itemId: string, dataUrl: string, userId: string) {
+  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl)
+  if (!m) throw new DomainError('Choose a photo (JPEG or a camera picture).')
+  const buf = Buffer.from(m[1], 'base64')
+  if (buf.length < 100 || buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff) throw new DomainError('That file is not a usable photo.')
+  if (buf.length > MAX_PHOTO_BYTES) throw new DomainError('That photo is too big. Take it again or pick a smaller one.')
+  const [i] = await tx`select id, stock_code, tenant_id from items where id = ${itemId}`
+  if (!i) throw new DomainError('unknown item', 'not_found', 404)
+  await tx`insert into item_photos (item_id, tenant_id, data) values (${itemId}, ${i.tenant_id}, ${buf})
+           on conflict (item_id) do update set data = excluded.data, updated_at = now()`
+  await audit(tx, userId, 'shop_photo_set', 'item', itemId, { stockCode: i.stock_code, bytes: buf.length })
+}
+
+export async function removeItemPhoto(tx: Tx, itemId: string, userId: string) {
+  const r = await tx`delete from item_photos where item_id = ${itemId} returning item_id`
+  if (r.length) await audit(tx, userId, 'shop_photo_removed', 'item', itemId, {})
+}
+
+export async function hasItemPhoto(tx: Tx, itemId: string): Promise<boolean> {
+  return (await tx`select 1 from item_photos where item_id = ${itemId}`).length > 0
+}
+
+/** The photo of an item the shop is currently showing, or null (also for hidden items). */
+export async function shopPhoto(tx: Tx, itemId: string): Promise<Buffer | null> {
+  const [row] = await eligible(tx, { ids: [itemId], limit: 1 })
+  if (!row) return null
+  const [p] = await tx`select data from item_photos where item_id = ${itemId}`
+  return p ? Buffer.from(p.data) : null
 }
